@@ -1,0 +1,628 @@
+{
+  "info": {
+    "name": "Auth0 API Testing",
+    "description": "Collection for testing Auth0 authentication APIs including token generation, user management, and more.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "auth0_domain",
+      "value": "your-domain.auth0.com",
+      "type": "string"
+    },
+    {
+      "key": "client_id",
+      "value": "your-client-id",
+      "type": "string"
+    },
+    {
+      "key": "client_secret",
+      "value": "your-client-secret",
+      "type": "string"
+    },
+    {
+      "key": "audience",
+      "value": "https://your-domain.auth0.com/api/v2/",
+      "type": "string"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "username",
+      "value": "user@example.com",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "your-password",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Get Access Token (Client Credentials)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Save access token to collection variable",
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set('access_token', jsonData.access_token);",
+                  "    console.log('Access token saved to collection variable');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"client_secret\": \"{{client_secret}}\",\n  \"audience\": \"{{audience}}\",\n  \"grant_type\": \"client_credentials\"\n}"
+            },
+            "url": {
+              "raw": "https://{{auth0_domain}}/oauth/token",
+              "protocol": "https",
+              "host": [
+                "{{auth0_domain}}"
+              ],
+              "path": [
+                "oauth",
+                "token"
+              ]
+            },
+            "description": "Get an access token using Client Credentials flow. This is typically used for machine-to-machine (M2M) applications.\n\n**Required:**\n- Client ID\n- Client Secret (for M2M applications)\n- Audience (your API identifier)\n\n**Note:** Make sure your Auth0 application is configured as Machine to Machine (M2M) type."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Access Token (Password Grant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Save access token to collection variable",
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set('access_token', jsonData.access_token);",
+                  "    console.log('Access token saved to collection variable');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"client_secret\": \"{{client_secret}}\",\n  \"audience\": \"{{audience}}\",\n  \"grant_type\": \"password\",\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\",\n  \"scope\": \"openid profile email\"\n}"
+            },
+            "url": {
+              "raw": "https://{{auth0_domain}}/oauth/token",
+              "protocol": "https",
+              "host": [
+                "{{auth0_domain}}"
+              ],
+              "path": [
+                "oauth",
+                "token"
+              ]
+            },
+            "description": "Get an access token using Resource Owner Password Grant. This requires user credentials.\n\n**Required:**\n- Client ID\n- Client Secret\n- Username (email)\n- Password\n- Audience (optional, for API access)\n\n**Note:** This grant type must be enabled in your Auth0 application settings. It's not recommended for production use due to security concerns."
+          },
+          "response": []
+        },
+        {
+          "name": "Get MFA Token (Password Grant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Save MFA access token and refresh token",
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set('access_token', jsonData.access_token);",
+                  "    if (jsonData.refresh_token) {",
+                  "        pm.collectionVariables.set('refresh_token', jsonData.refresh_token);",
+                  "        console.log('MFA token and refresh token saved!');",
+                  "    } else {",
+                  "        console.log('MFA token saved (no refresh token)');",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grant_type\": \"password\",\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\",\n  \"client_id\": \"{{client_id}}\",\n  \"audience\": \"https://{{auth0_domain}}/mfa/\",\n  \"scope\": \"openid profile email offline_access enroll read:authenticators remove:authenticators\"\n}"
+            },
+            "url": {
+              "raw": "https://{{auth0_domain}}/oauth/token",
+              "protocol": "https",
+              "host": [
+                "{{auth0_domain}}"
+              ],
+              "path": [
+                "oauth",
+                "token"
+              ]
+            },
+            "description": "Get an MFA token with refresh token for managing MFA authenticators.\n\n**Key Points:**\n- Audience: `https://{yourDomain}/mfa/`\n- Scope includes `offline_access` for refresh token\n- MFA tokens expire in 10 minutes\n- Use refresh token to get new MFA tokens \"at any moment\"\n\n**Required:**\n- Password Grant enabled\n- User credentials\n- Database connection\n\n**Scopes:**\n- `enroll` - Enroll new authenticators\n- `read:authenticators` - List authenticators\n- `remove:authenticators` - Delete authenticators\n- `offline_access` - Get refresh token"
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh MFA Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Save refreshed MFA token",
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set('access_token', jsonData.access_token);",
+                  "    console.log('MFA token refreshed successfully!');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grant_type\": \"refresh_token\",\n  \"client_id\": \"{{client_id}}\",\n  \"refresh_token\": \"{{refresh_token}}\",\n  \"scope\": \"enroll read:authenticators remove:authenticators\"\n}"
+            },
+            "url": {
+              "raw": "https://{{auth0_domain}}/oauth/token",
+              "protocol": "https",
+              "host": [
+                "{{auth0_domain}}"
+              ],
+              "path": [
+                "oauth",
+                "token"
+              ]
+            },
+            "description": "Refresh MFA token using a refresh token. This is the key to getting MFA tokens 'at any moment'!\n\n**How it works:**\n1. Get initial MFA token with offline_access scope\n2. Save the refresh_token\n3. Use this endpoint anytime to get a fresh MFA token\n4. No user interaction needed!\n\n**Required:**\n- Refresh token from initial MFA authentication\n- Client ID\n\n**Note:** MFA tokens expire in 10 minutes, so refresh before expiry."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Access Token (Authorization Code - Step 2)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Save tokens to collection variables",
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set('access_token', jsonData.access_token);",
+                  "    if (jsonData.refresh_token) {",
+                  "        pm.collectionVariables.set('refresh_token', jsonData.refresh_token);",
+                  "    }",
+                  "    console.log('Tokens saved to collection variables');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grant_type\": \"authorization_code\",\n  \"client_id\": \"{{client_id}}\",\n  \"client_secret\": \"{{client_secret}}\",\n  \"code\": \"AUTHORIZATION_CODE_FROM_CALLBACK\",\n  \"redirect_uri\": \"http://localhost:5173\"\n}"
+            },
+            "url": {
+              "raw": "https://{{auth0_domain}}/oauth/token",
+              "protocol": "https",
+              "host": [
+                "{{auth0_domain}}"
+              ],
+              "path": [
+                "oauth",
+                "token"
+              ]
+            },
+            "description": "Exchange an authorization code for tokens. This is step 2 of the Authorization Code flow.\n\n**Required:**\n- Authorization code (obtained from authorize endpoint)\n- Client ID\n- Client Secret (if not using PKCE)\n- Redirect URI (must match the one used in step 1)\n\n**Note:** Replace AUTHORIZATION_CODE_FROM_CALLBACK with the actual code received."
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh Access Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Save new access token",
+                  "if (pm.response.code === 200) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set('access_token', jsonData.access_token);",
+                  "    console.log('New access token saved');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grant_type\": \"refresh_token\",\n  \"client_id\": \"{{client_id}}\",\n  \"client_secret\": \"{{client_secret}}\",\n  \"refresh_token\": \"{{refresh_token}}\"\n}"
+            },
+            "url": {
+              "raw": "https://{{auth0_domain}}/oauth/token",
+              "protocol": "https",
+              "host": [
+                "{{auth0_domain}}"
+              ],
+              "path": [
+                "oauth",
+                "token"
+              ]
+            },
+            "description": "Get a new access token using a refresh token.\n\n**Required:**\n- Refresh token (obtained from previous authentication)\n- Client ID\n- Client Secret"
+          },
+          "response": []
+        }
+      ],
+      "description": "Endpoints for obtaining and refreshing access tokens"
+    },
+    {
+      "name": "User Info",
+      "item": [
+        {
+          "name": "Get User Info",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://{{auth0_domain}}/userinfo",
+              "protocol": "https",
+              "host": [
+                "{{auth0_domain}}"
+              ],
+              "path": [
+                "userinfo"
+              ]
+            },
+            "description": "Get user profile information using an access token.\n\n**Required:**\n- Valid access token with openid scope\n\n**Note:** Make sure to obtain an access token first using one of the authentication endpoints."
+          },
+          "response": []
+        }
+      ],
+      "description": "Endpoints for retrieving user information"
+    },
+    {
+      "name": "Management API",
+      "item": [
+        {
+          "name": "Get All Users",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://{{auth0_domain}}/api/v2/users",
+              "protocol": "https",
+              "host": [
+                "{{auth0_domain}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "users"
+              ]
+            },
+            "description": "Get all users from Auth0.\n\n**Required:**\n- Management API access token\n- Proper scopes (read:users)\n\n**Note:** Use Client Credentials flow with Management API audience to get the token."
+          },
+          "response": []
+        },
+        {
+          "name": "Get User by ID",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://{{auth0_domain}}/api/v2/users/:user_id",
+              "protocol": "https",
+              "host": [
+                "{{auth0_domain}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "users",
+                ":user_id"
+              ],
+              "variable": [
+                {
+                  "key": "user_id",
+                  "value": "auth0|123456789",
+                  "description": "The user ID (e.g., auth0|123456789)"
+                }
+              ]
+            },
+            "description": "Get a specific user by their ID.\n\n**Required:**\n- Management API access token\n- User ID\n\n**Note:** Replace :user_id with the actual Auth0 user ID."
+          },
+          "response": []
+        }
+      ],
+      "description": "Endpoints for Auth0 Management API operations"
+    },
+    {
+      "name": "MFA API (Requires User Token)",
+      "item": [
+        {
+          "name": "List User's MFA Authenticators",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://{{auth0_domain}}/mfa/authenticators",
+              "protocol": "https",
+              "host": [
+                "{{auth0_domain}}"
+              ],
+              "path": [
+                "mfa",
+                "authenticators"
+              ]
+            },
+            "description": "Get all MFA enrollments for the authenticated user.\n\n**Required:**\n- User access token (NOT M2M token)\n- Use Password Grant or Authorization Code flow to get user token\n\n**Important:** MFA endpoints require USER tokens, not M2M tokens. Get a user token first using Password Grant or from your Vue app."
+          },
+          "response": []
+        },
+        {
+          "name": "Enroll OTP Authenticator",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authenticator_types\": [\"otp\"]\n}"
+            },
+            "url": {
+              "raw": "https://{{auth0_domain}}/mfa/associate",
+              "protocol": "https",
+              "host": [
+                "{{auth0_domain}}"
+              ],
+              "path": [
+                "mfa",
+                "associate"
+              ]
+            },
+            "description": "Enroll a new OTP (Time-based One-Time Password) authenticator for the user.\n\n**Required:**\n- User access token\n\n**Response includes:**\n- Secret key\n- QR code URI\n- Recovery codes\n\n**Next step:** User must confirm enrollment by providing an OTP code."
+          },
+          "response": []
+        },
+        {
+          "name": "Create MFA Challenge",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"challenge_type\": \"otp\",\n  \"authenticator_id\": \"totp|dev_XXXXXXXX\"\n}"
+            },
+            "url": {
+              "raw": "https://{{auth0_domain}}/mfa/challenge",
+              "protocol": "https",
+              "host": [
+                "{{auth0_domain}}"
+              ],
+              "path": [
+                "mfa",
+                "challenge"
+              ]
+            },
+            "description": "Create an MFA challenge for an enrolled authenticator.\n\n**Required:**\n- User access token\n- Authenticator ID (get from List Authenticators)\n\n**Note:** Replace authenticator_id with actual ID from your enrollments."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete MFA Authenticator",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "https://{{auth0_domain}}/mfa/authenticators/:authenticator_id",
+              "protocol": "https",
+              "host": [
+                "{{auth0_domain}}"
+              ],
+              "path": [
+                "mfa",
+                "authenticators",
+                ":authenticator_id"
+              ],
+              "variable": [
+                {
+                  "key": "authenticator_id",
+                  "value": "totp|dev_XXXXXXXX",
+                  "description": "The authenticator ID to delete"
+                }
+              ]
+            },
+            "description": "Remove an MFA enrollment for the authenticated user.\n\n**Required:**\n- User access token\n- Authenticator ID\n\n**Note:** Get the authenticator_id from the List Authenticators endpoint."
+          },
+          "response": []
+        }
+      ],
+      "description": "⚠️ IMPORTANT: All MFA endpoints require USER access tokens, NOT M2M tokens.\n\nUse Password Grant or Authorization Code flow to get a user token first.\n\nMFA API is NOT a resource server - you cannot request M2M tokens for it."
+    },
+    {
+      "name": "Token Validation",
+      "item": [
+        {
+          "name": "Revoke Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"client_secret\": \"{{client_secret}}\",\n  \"token\": \"{{refresh_token}}\"\n}"
+            },
+            "url": {
+              "raw": "https://{{auth0_domain}}/oauth/revoke",
+              "protocol": "https",
+              "host": [
+                "{{auth0_domain}}"
+              ],
+              "path": [
+                "oauth",
+                "revoke"
+              ]
+            },
+            "description": "Revoke a refresh token.\n\n**Required:**\n- Client ID\n- Client Secret\n- Refresh token to revoke"
+          },
+          "response": []
+        }
+      ],
+      "description": "Endpoints for token validation and revocation"
+    }
+  ]
+}
