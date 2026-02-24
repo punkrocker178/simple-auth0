@@ -9,9 +9,14 @@ const authenticators = ref<any[]>([])
 const loading = ref(false)
 const error = ref<string>('')
 const enrollmentResult = ref<any>(null)
+const enrollmentTicket = ref<any>(null)
 
 const MFA_AUDIENCE = import.meta.env.VITE_AUTH0_DOMAIN 
   ? `https://${import.meta.env.VITE_AUTH0_DOMAIN}/mfa/`
+  : ''
+
+const MANAGEMENT_API_AUDIENCE = import.meta.env.VITE_AUTH0_DOMAIN
+  ? `https://${import.meta.env.VITE_AUTH0_DOMAIN}/api/v2/`
   : ''
 
 // Get MFA token by redirecting to /authorize
@@ -149,6 +154,58 @@ async function enrollOTP() {
   }
 }
 
+// Create Custom Enrollment Ticket (via backend API)
+async function createEnrollmentTicket(factor: string = 'otp') {
+  try {
+    loading.value = true
+    error.value = ''
+    enrollmentTicket.value = null
+    
+    if (!user.value?.sub || !user.value?.email) {
+      throw new Error('User information not available')
+    }
+    
+    console.log('🎫 Creating enrollment ticket via backend API...')
+    console.log('User ID:', user.value.sub)
+    console.log('Email:', user.value.email)
+    
+    // Call YOUR backend API (not Auth0 directly)
+    const response = await fetch('http://localhost:3000/api/create-enrollment-ticket', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        userId: user.value.sub,
+        email: user.value.email,
+        factor: factor
+      })
+    })
+    
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ error: response.statusText }))
+      throw new Error(errorData.error || `Backend API error: ${response.status}`)
+    }
+    
+    const data = await response.json()
+    enrollmentTicket.value = data
+    console.log('✅ Enrollment ticket created successfully:', data)
+    
+    // Automatically redirect to the enrollment page after 2 seconds
+    if (data.ticket_url) {
+      console.log('🔄 Will redirect to enrollment page in 2 seconds:', data.ticket_url)
+      setTimeout(() => {
+        window.location.href = data.ticket_url
+      }, 2000)
+    }
+  } catch (err: any) {
+    error.value = `Failed to create enrollment ticket: ${err.message}`
+    console.error('❌ Error:', err)
+  } finally {
+    loading.value = false
+  }
+}
+
 // Delete an authenticator
 async function deleteAuthenticator(authenticatorId: string) {
   if (!confirm('Are you sure you want to remove this authenticator?')) {
@@ -204,12 +261,21 @@ function formatAuthType(type: string): string {
   return types[type] || type
 }
 
+// Helper functions for clipboard and navigation
+function copyToClipboard(text: string) {
+  navigator.clipboard.writeText(text)
+}
+
+function redirectTo(url: string) {
+  window.location.href = url
+}
+
 // Auto-load authenticators on mount
 onMounted(async () => {
   if (isAuthenticated.value) {
     // Try to get MFA token from cache on load
     try {
-      await getMFAToken()
+      // await getMFAToken()
     } catch (err) {
       console.log('MFA token not yet available, will need to get it')
     }
@@ -269,6 +335,14 @@ onMounted(async () => {
           >
             ➕ Enroll OTP Authenticator
           </button>
+          
+          <button 
+            @click="createEnrollmentTicket('otp')" 
+            class="btn btn-info"
+            :disabled="loading"
+          >
+            🎫 Enroll via Ticket
+          </button>
         </div>
       </div>
       
@@ -278,7 +352,7 @@ onMounted(async () => {
         <div class="token-box">
           <code>{{ mfaToken.substring(0, 50) }}...</code>
           <button 
-            @click="navigator.clipboard.writeText(mfaToken)"
+            @click="copyToClipboard(mfaToken)"
             class="copy-btn"
             title="Copy to clipboard"
           >
@@ -306,7 +380,7 @@ onMounted(async () => {
             <div class="secret-box">
               <code>{{ enrollmentResult.secret }}</code>
               <button 
-                @click="navigator.clipboard.writeText(enrollmentResult.secret)"
+                @click="copyToClipboard(enrollmentResult.secret)"
                 class="copy-btn"
               >
                 📋 Copy
@@ -327,6 +401,60 @@ onMounted(async () => {
         
         <button 
           @click="enrollmentResult = null" 
+          class="btn btn-secondary"
+        >
+          Close
+        </button>
+      </div>
+      
+      <!-- Enrollment Ticket Display -->
+      <div v-if="enrollmentTicket" class="enrollment-ticket">
+        <h3>🎫 Enrollment Ticket Created!</h3>
+        <div class="ticket-details">
+          <p class="success-message">
+            ✅ Your MFA enrollment ticket has been generated successfully.
+          </p>
+          
+          <div class="ticket-info">
+            <h4>Ticket URL:</h4>
+            <div class="ticket-url-box">
+              <a 
+                :href="enrollmentTicket.ticket_url" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                class="ticket-link"
+              >
+                {{ enrollmentTicket.ticket_url }}
+              </a>
+              <button 
+                @click="copyToClipboard(enrollmentTicket.ticket_url)"
+                class="copy-btn"
+              >
+                📋
+              </button>
+            </div>
+          </div>
+          
+          <div class="ticket-actions">
+            <p class="redirect-message">
+              🔄 You will be redirected to the enrollment page in 2 seconds...
+            </p>
+            <button 
+              @click="redirectTo(enrollmentTicket.ticket_url)" 
+              class="btn btn-primary"
+            >
+              🚀 Go to Enrollment Page Now
+            </button>
+          </div>
+          
+          <div class="ticket-metadata">
+            <p><strong>Ticket ID:</strong> {{ enrollmentTicket.ticket_id }}</p>
+            <p><strong>Factor:</strong> {{ enrollmentTicket.factor || 'totp' }}</p>
+          </div>
+        </div>
+        
+        <button 
+          @click="enrollmentTicket = null" 
           class="btn btn-secondary"
         >
           Close
@@ -751,6 +879,118 @@ onMounted(async () => {
 .user-id {
   color: #718096;
   font-size: 0.8rem;
+}
+
+/* Enrollment Ticket Styles */
+.enrollment-ticket {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 12px;
+  padding: 2rem;
+  margin-top: 2rem;
+  box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+  animation: slideIn 0.3s ease-out;
+}
+
+.enrollment-ticket h3 {
+  color: #ffffff;
+  margin-bottom: 1.5rem;
+  font-size: 1.5rem;
+}
+
+.ticket-details {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.success-message {
+  color: #ffffff;
+  font-size: 1.1rem;
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.ticket-info h4 {
+  color: #e2e8f0;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.ticket-url-box {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: rgba(0, 0, 0, 0.2);
+  padding: 1rem;
+  border-radius: 8px;
+  margin-bottom: 1.5rem;
+  word-break: break-all;
+}
+
+.ticket-link {
+  flex: 1;
+  color: #ffd700;
+  text-decoration: none;
+  font-family: 'Monaco', 'Courier New', monospace;
+  font-size: 0.9rem;
+}
+
+.ticket-link:hover {
+  color: #ffed4e;
+  text-decoration: underline;
+}
+
+.ticket-actions {
+  text-align: center;
+  padding: 1.5rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  margin: 1.5rem 0;
+}
+
+.redirect-message {
+  color: #e2e8f0;
+  margin-bottom: 1rem;
+  font-size: 1rem;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.ticket-metadata {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ticket-metadata p {
+  color: #e2e8f0;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.ticket-metadata strong {
+  color: #ffffff;
+}
+
+.btn-info {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.btn-info:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
 }
 
 @keyframes slideIn {
